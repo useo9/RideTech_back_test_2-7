@@ -4,6 +4,8 @@ require __DIR__.'/../common/security.php';
 require __DIR__.'/../common/db.php';
 ensure_session();
 
+$pdo = pdo(); 
+
 /**
  * ここでは学習用に「ページング + プリペアド + JOIN + ORDER + LIMIT/OFFSET」を
  * 自分で実装してもらう骨組みにしています。
@@ -20,21 +22,64 @@ ensure_session();
 // ---------- STEP 1: ページ番号の取得（TODO） ----------
 $perPage = 20;
 // $page = max(1, (int)($_GET['page'] ?? 1)); // ← 例
-$page = 1; // TODO: 上の例のように GET から取得して1未満は1に
+// TODO: 上の例のように GET から取得して1未満は1に
+
+$page = max(1, (int)($_GET['page'] ?? 1));
 
 // ---------- STEP 2: OFFSET の計算（TODO） ----------
 $offset = 0; // TODO: ($page - 1) * $perPage を代入
+
+$offset = ($page - 1) * $perPage;
 
 // ---------- STEP 3: SQL を組み立て（TODO） ----------
 // 要件：orders と users を JOIN、order_date DESC, id DESC、LIMIT/OFFSET
 $sql = <<<SQL
 -- TODO: SQLを組み立ててください
+SELECT
+  o.id,
+  u.name AS user_name,
+  o.order_date,
+  o.total_amount
+FROM orders o
+JOIN users u ON o.user_id = u.id
+ORDER BY o.order_date DESC, o.id DESC
+LIMIT :limit OFFSET :offset
 SQL;
 
 // ---------- STEP 4: プリペアド & バインド & 実行（TODO） ----------
 $rows = [];      // fetchAll() の結果を入れる
 $hasNext = false;
 $hasPrev = false;
+
+
+try {
+
+    $stmt = $pdo->prepare($sql);
+
+    // 次ページ判定のため +1 件取得
+    $limitPlus = $perPage + 1;
+
+    $stmt->bindValue(':limit', $limitPlus, PDO::PARAM_INT);
+    $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+
+    $stmt->execute();
+
+    $data = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    // 次ページがあるか
+    if (count($data) > $perPage) {
+        $hasNext = true;
+        array_pop($data); // 余分1件削除
+    }
+
+    $rows = $data;
+
+    // 前ページがあるか
+    $hasPrev = $page > 1;
+
+} catch (Throwable $e) {
+    error_log('[orders/index] '.$e->getMessage());
+}
 
 try {
     // ここでSQLを実行してください

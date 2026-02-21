@@ -4,6 +4,8 @@ require __DIR__.'/../common/security.php';
 require __DIR__.'/../common/db.php';
 ensure_session();
 
+$pdo = pdo(); 
+
 /**
  * ここでは学習用に「フォーム（CSRF）＋ 初期表示データ取得（users/products）＋ sticky」を
  * 自分で実装してもらう骨組みにしています。
@@ -25,6 +27,13 @@ $old    = flash_get('old', ['user_id'=>'', 'qty'=>[]]);
 $users = [];
 try {
     // ここでusersを取得してください
+    $users = [];
+    try {
+        $stmt = $pdo->query('SELECT id, name FROM users ORDER BY id ASC');
+        $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    } catch (Throwable $e) {
+        error_log('[orders/new users] '.$e->getMessage());
+    }
 } catch (Throwable $e) {
     error_log('[orders/new users] '.$e->getMessage());
 }
@@ -34,6 +43,13 @@ try {
 $products = [];
 try {
     // ここでproductsを取得してください
+    $products = [];
+try {
+    $stmt = $pdo->query('SELECT id, name, price FROM products ORDER BY id ASC');
+    $products = $stmt->fetchAll(PDO::FETCH_ASSOC);
+} catch (Throwable $e) {
+    error_log('[orders/new products] '.$e->getMessage());
+}
 } catch (Throwable $e) {
     error_log('[orders/new products] '.$e->getMessage());
 }
@@ -65,7 +81,7 @@ try {
 
     <div class="card">
       <!-- TODO: action の先は create.php（MUST） -->
-      <form action="" method="post" class="form-grid" novalidate>
+      <form action="create.php" method="post" class="form-grid" novalidate>
         <!-- STEP 3: CSRF トークン（MUST／この hidden は消さない） -->
         <?= csrf_field() ?>
 
@@ -101,7 +117,13 @@ try {
                     <td><?= e((string)($p['name'] ?? '')) ?></td>
                     <td style="text-align:right;">¥<?= number_format((float)($p['price'] ?? 0)) ?></td>
                     <!-- STEP 4: 数量は 0〜99（MUST） -->
-                    <td><input type="number" name="qty[<?= e($pid) ?>]" value="<?= $qty ?>"></td>
+                    <td><input type="number" 
+                    name="qty[<?= e($pid) ?>]" 
+                    value="<?= $qty ?>"
+                    min = "0"
+                    max = "99"
+                    step = "1"
+                    ></td>
                   </tr>
                 <?php endforeach; ?>
               <?php else: ?>
